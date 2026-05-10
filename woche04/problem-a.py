@@ -3,22 +3,48 @@ import sys
 input = sys.stdin.readline
 
 
+best = sys.maxsize
+best_path = []
+
+
 def explore_path(
     adj: list[list[int]],
+    start: int,
     current_city: int,
-    visited: set[int] = set(),
-    current_distance=0,
-    max_distance=sys.maxsize,
+    visited: set[int],
+    current_distance,
+    path: list[int],
 ):
+    global best, best_path
 
-    visited.
+    if len(visited) == len(adj):
+        return_dist = adj[current_city][start]
+        total = current_distance + return_dist
 
-    min = sys.maxsize
-    idx = -1
-    for i in range(len(adj)):
-        if adj[current_city][i] < min:
-            min = adj[current_city][i]
-            idx = i
+        if total < best:
+            best = total
+            best_path = path[:]
+
+        return
+
+    for next_city in range(len(adj)):
+        if next_city in visited:
+            continue
+
+        dist = adj[current_city][next_city]
+
+        if current_distance + dist >= best:
+            continue
+
+        visited.add(next_city)
+        path.append(next_city)
+
+        explore_path(adj, start, next_city, visited, current_distance + dist, path)
+
+        visited.remove(next_city)
+        path.pop()
+
+    return
 
 
 def main():
@@ -30,15 +56,12 @@ def main():
         distances = [int(x) for x in input().split()]
         adjacency_matrix.append(distances)
 
-    best_min = sys.maxsize
+    start = 0
+    visited = {start}
 
-    available_citys = set(list(range(1, num_citys)))
+    explore_path(adjacency_matrix, start, start, visited, 0, [start])
 
-    for i in range(num_citys):
-        visited = []
-        distance = 0
-
-        next_city = find_next_city(adjacency_matrix, i, visited, distance)
+    print(" ".join(str(x + 1) for x in best_path))
 
 
 if __name__ == "__main__":
