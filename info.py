@@ -27,15 +27,36 @@ def read_weeks(file_path: Path) -> list[tuple[int, float, float]]:
     return weeks
 
 
-def add_week(file_path: Path, week: int, got: float, total: float) -> None:
+def add_week(
+    file_path: Path, week: int | None, got: float, total: float
+) -> tuple[int, bool]:
     weeks = read_weeks(file_path)
 
-    for existing_week, _, _ in weeks:
-        if existing_week == week:
-            raise ValueError(f"Week {week} already exists.")
+    if week is None:
+        week = max((w for w, _, _ in weeks), default=0) + 1
+
+    existing_index = next(
+        (i for i, (w, _, _) in enumerate(weeks) if w == week), None
+    )
+
+    if existing_index is not None:
+        old_got, old_total = weeks[existing_index][1], weeks[existing_index][2]
+        answer = input(
+            f"Week {week} already exists ({old_got:g} / {old_total:g}). Update? [y/N]: "
+        ).strip().lower()
+
+        if answer not in ("y", "yes"):
+            return week, False
+
+        weeks[existing_index] = (week, got, total)
+        with file_path.open("w", encoding="utf-8") as file:
+            for w, g, t in weeks:
+                file.write(f"{w} {g:g} {t:g}\n")
+        return week, True
 
     with file_path.open("a", encoding="utf-8") as file:
         file.write(f"{week} {got:g} {total:g}\n")
+    return week, True
 
 
 def percentage(got: float, total: float) -> float:
@@ -124,7 +145,7 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command")
 
     add_parser = subparsers.add_parser("add")
-    add_parser.add_argument("week", type=int)
+    add_parser.add_argument("week", type=int, nargs="?", default=None)
     add_parser.add_argument("got", type=float)
     add_parser.add_argument("total", type=float)
 
@@ -132,8 +153,11 @@ def main() -> None:
     file_path = Path(args.file)
 
     if args.command == "add":
-        add_week(file_path, args.week, args.got, args.total)
-        print(f"Added week {args.week}: {args.got:g} / {args.total:g}")
+        week, changed = add_week(file_path, args.week, args.got, args.total)
+        if changed:
+            print(f"Saved week {week}: {args.got:g} / {args.total:g}")
+        else:
+            print(f"Week {week} unchanged.")
     else:
         query(file_path)
 
