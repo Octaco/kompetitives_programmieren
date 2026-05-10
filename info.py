@@ -35,15 +35,17 @@ def add_week(
     if week is None:
         week = max((w for w, _, _ in weeks), default=0) + 1
 
-    existing_index = next(
-        (i for i, (w, _, _) in enumerate(weeks) if w == week), None
-    )
+    existing_index = next((i for i, (w, _, _) in enumerate(weeks) if w == week), None)
 
     if existing_index is not None:
         old_got, old_total = weeks[existing_index][1], weeks[existing_index][2]
-        answer = input(
-            f"Week {week} already exists ({old_got:g} / {old_total:g}). Update? [y/N]: "
-        ).strip().lower()
+        answer = (
+            input(
+                f"Week {week} already exists ({old_got:g} / {old_total:g}). Update? [y/N]: "
+            )
+            .strip()
+            .lower()
+        )
 
         if answer not in ("y", "yes"):
             return week, False
@@ -66,13 +68,16 @@ def percentage(got: float, total: float) -> float:
     return got / total * 100
 
 
+VALID_GRADES = [1.0, 1.3, 1.7, 2.0, 2.3, 2.7, 3.0, 3.3, 3.7, 4.0]
+
+
 def estimate_grade(percent: float) -> float | None:
     """
     33% -> 4.0
     66% -> 1.0
 
-    Linear interpolation between these values.
-    Below 33% means failed.
+    Linear interpolation between these values, snapped to the
+    nearest valid grade. Below 33% means failed.
     Above 66% stays at 1.0.
     """
 
@@ -86,8 +91,8 @@ def estimate_grade(percent: float) -> float | None:
         MAX_PERCENT_FOR_BEST - MIN_PERCENT_FOR_PASS
     )
 
-    grade = 4.0 - progress * 3.0
-    return grade
+    raw_grade = 4.0 - progress * 3.0
+    return min(VALID_GRADES, key=lambda g: abs(g - raw_grade))
 
 
 def print_grade(label: str, percent: float) -> None:
