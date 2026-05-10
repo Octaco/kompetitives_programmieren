@@ -73,7 +73,7 @@ def print_grade(label: str, percent: float) -> None:
     grade = estimate_grade(percent)
 
     if grade is None:
-        print(f"{label}: failed / worse than 4.0")
+        print(f"{label}: failed")
     else:
         print(f"{label}: {grade:.2f}")
 
