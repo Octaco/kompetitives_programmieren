@@ -3,25 +3,19 @@ import sys
 input = sys.stdin.readline
 
 
-count = 0
-
-
 def explore_lineups(
     possible_positions: list[str],
     player: int,
     assigned_positions: list[str],
     num_goalkeepers: int,
-):
-    global count
-
+) -> int:
     if num_goalkeepers > 1:
-        return
+        return 0
 
     if player == 11:
-        if num_goalkeepers == 1:
-            count += 1
-        return
+        return 1 if num_goalkeepers == 1 else 0
 
+    total = 0
     shirt_number = player + 1
 
     for position in possible_positions[player]:
@@ -33,13 +27,15 @@ def explore_lineups(
         if 1 <= conflicting_shirt_number <= 11:
             conflicting_index = conflicting_shirt_number - 1
 
-            if conflicting_index < player:
-                if assigned_positions[conflicting_index] == position:
-                    continue
+            if (
+                conflicting_index < player
+                and assigned_positions[conflicting_index] == position
+            ):
+                continue
 
         assigned_positions[player] = position
 
-        explore_lineups(
+        total += explore_lineups(
             possible_positions,
             player + 1,
             assigned_positions,
@@ -47,6 +43,8 @@ def explore_lineups(
         )
 
         assigned_positions[player] = ""
+
+    return total
 
 
 def main():
@@ -57,7 +55,7 @@ def main():
 
     assigned_positions = [""] * 11
 
-    explore_lineups(
+    count = explore_lineups(
         possible_positions,
         0,
         assigned_positions,
