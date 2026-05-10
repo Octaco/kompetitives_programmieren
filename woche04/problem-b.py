@@ -1,5 +1,4 @@
 import sys
-import math
 
 input = sys.stdin.readline
 
@@ -12,9 +11,6 @@ def explore_lineups(
     player: int,
     assigned_positions: list[str],
     num_goalkeepers: int,
-    num_defenders: int,
-    num_midfielders: int,
-    num_strikers: int,
 ):
     global count
 
@@ -23,11 +19,7 @@ def explore_lineups(
 
     if player == 11:
         if num_goalkeepers == 1:
-            count += (
-                math.factorial(num_defenders)
-                * math.factorial(num_midfielders)
-                * math.factorial(num_strikers)
-            )
+            count += 1
         return
 
     shirt_number = player + 1
@@ -52,9 +44,6 @@ def explore_lineups(
             player + 1,
             assigned_positions,
             num_goalkeepers + (1 if position == "G" else 0),
-            num_defenders + (1 if position == "D" else 0),
-            num_midfielders + (1 if position == "M" else 0),
-            num_strikers + (1 if position == "S" else 0),
         )
 
         assigned_positions[player] = ""
@@ -72,9 +61,6 @@ def main():
         possible_positions,
         0,
         assigned_positions,
-        0,
-        0,
-        0,
         0,
     )
 
