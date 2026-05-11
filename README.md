@@ -15,8 +15,7 @@ Solutions and tooling for the **Kompetitives Programmieren** master's module at 
 ├── new_week.sh                 # scaffolds the next wocheNN/ folder
 ├── info.py                     # points + grade projection
 ├── points.txt                  # backing store for info.py (one line per week)
-├── .github/workflows/tests.yml # CI: runs each week's run_tests.sh on push/PR
-└── CLAUDE.md                   # notes for the Claude Code assistant
+└── .github/workflows/tests.yml # CI: runs each week's run_tests.sh on push/PR
 ```
 
 Notes:
