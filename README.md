@@ -15,6 +15,7 @@ Solutions and tooling for the **Kompetitives Programmieren** master's module at 
 ├── new_week.sh                 # scaffolds the next wocheNN/ folder
 ├── info.py                     # points + grade projection
 ├── points.txt                  # backing store for info.py (one line per week)
+├── .github/workflows/tests.yml # CI: runs each week's run_tests.sh on push/PR
 └── CLAUDE.md                   # notes for the Claude Code assistant
 ```
 
@@ -38,6 +39,7 @@ What it does:
 3. Copies `run_tests.sh` over from the previous week.
 4. Creates `data/t{1..6}/` directories.
 5. Looks for `~/Downloads/samples-{A..F}.zip` and unzips each into the matching `data/tK/` folder. Missing zips are skipped with a warning — handy when a week has fewer than six problems.
+6. Appends the new week to the `week:` matrix in `.github/workflows/tests.yml` so CI picks it up automatically (skipped with a warning if the workflow file is missing).
 
 Typical workflow: download the sample zips into `~/Downloads/`, then run the script.
 
@@ -56,8 +58,8 @@ For each `*.in` / `*.ans` pair in the matching `data/tK/` folder, it pipes the i
 - Whitespace-insensitive comparison (tokens are split and compared).
 - Numeric output is matched with `1e-5` relative/absolute tolerance, so floating-point answers don't need manual rounding.
 - Output per test is `PASS` or `FAIL` (with expected vs. got for failures), followed by a summary.
-
-Exit codes are not used to fail CI-style; this script is for interactive feedback.
+- Empty `problem-<letter>.py` files are skipped (treated as "not attempted") so a freshly scaffolded week doesn't fail CI before any solutions are written.
+- Exit code is non-zero if any sample failed, so this script is also what runs in CI.
 
 ### `info.py` — points and grade projection
 
@@ -80,6 +82,12 @@ Grade scale (linear between the anchors, snapped to a valid German grade):
 - `66 %+`  → 1.0
 
 Override the file location with `--file <path>` if you want to track multiple semesters separately.
+
+## Continuous integration
+
+`.github/workflows/tests.yml` runs `run_tests.sh` for each enrolled week on every push and pull request, using a matrix over the `week:` list. New weeks are added automatically by `new_week.sh`; if you ever need to add or remove one by hand, just edit that list.
+
+A week stays green as long as every non-empty solution passes its samples — empty `problem-<letter>.py` files are skipped, so unfinished problems don't break the build.
 
 ## Writing solutions
 

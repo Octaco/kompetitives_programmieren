@@ -45,4 +45,18 @@ for i in "${!letters[@]}"; do
 	fi
 done
 
+workflow=".github/workflows/tests.yml"
+if [[ -f "$workflow" ]]; then
+	tmp=$(mktemp)
+	if grep -qE 'week: *\[\]' "$workflow"; then
+		sed -E "s/week: *\[\]/week: [$new]/" "$workflow" >"$tmp"
+	else
+		sed -E "s/(week: *\[[^]]*)\]/\1, $new]/" "$workflow" >"$tmp"
+	fi
+	mv "$tmp" "$workflow"
+	echo "Added $new to $workflow"
+else
+	echo "Warning: $workflow not found, skipping workflow update." >&2
+fi
+
 echo "Done: $new"

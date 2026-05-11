@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        week: [woche05]
+        week: [woche04, woche05]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
