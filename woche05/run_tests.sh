@@ -1,5 +1,7 @@
 #!/bin/bash
 
+overall_failed=0
+
 run_for_letter() {
 	local letter="$1"
 	local index
@@ -10,12 +12,18 @@ run_for_letter() {
 
 	if [ ! -d "$test_dir" ]; then
 		echo "Test directory $test_dir not found"
-		return 1
+		return 0
 	fi
 
 	if [ ! -f "$solution" ]; then
 		echo "Solution file $solution not found"
-		return 1
+		return 0
+	fi
+
+	if [ ! -s "$solution" ]; then
+		echo "=== Problem $letter === (skipped: empty solution)"
+		echo ""
+		return 0
 	fi
 
 	echo "=== Problem $letter ==="
@@ -64,6 +72,8 @@ else:
 
 	echo "$passed/$total passed, $failed failed"
 	echo ""
+
+	overall_failed=$((overall_failed + failed))
 }
 
 if [ -z "$1" ]; then
@@ -81,3 +91,8 @@ fi
 for letter in "${letters[@]}"; do
 	run_for_letter "$letter"
 done
+
+if [ "$overall_failed" -gt 0 ]; then
+	echo "$overall_failed test(s) failed"
+	exit 1
+fi
