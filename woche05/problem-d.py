@@ -35,17 +35,12 @@ def main():
         for dna in human:
             human_count[LETTER_TO_INDEX[dna[pos]]] += 1
 
-        print(human_count)
-
         for dna in dolphin:
             dolphin_count[LETTER_TO_INDEX[dna[pos]]] += 1
 
         for x in range(4):
             for y in range(4):
                 score_counts[x][y] += human_count[x] * dolphin_count[y]
-
-    for line in score_counts:
-        print(line)
 
     variables = []
 
