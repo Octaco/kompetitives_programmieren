@@ -20,7 +20,6 @@ Solutions and tooling for the **Kompetitives Programmieren** master's module at 
 
 Notes:
 
-- Week 01 still uses `problem_a.py` (underscore). From week 02 onward the convention is `problem-a.py` (hyphen).
 - The mapping between problem letter and data folder is by position: `a ↔ t1`, `b ↔ t2`, …, `f ↔ t6`.
 
 ## Scripts
