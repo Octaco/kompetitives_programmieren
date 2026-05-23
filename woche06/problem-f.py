@@ -4,44 +4,58 @@ import sys
 def main():
     data = sys.stdin.buffer.read().split()
     n = int(data[0])
-    p = list(map(int, data[1 : 1 + n]))
-    c = list(map(int, data[1 + n : 1 + 2 * n]))
+    pos = list(map(int, data[1 : 1 + n]))
+    cost = list(map(int, data[1 + n : 1 + 2 * n]))
 
-    P = [0] * (n + 1)
+    if n == 1:
+        print(cost[0])
+        return
+
+    pos_prefix = [0] * (n + 1)
+    running = 0
     for i in range(n):
-        P[i + 1] = P[i] + p[i]
+        running += pos[i]
+        pos_prefix[i + 1] = running
+    pos_total = pos_prefix[n]
 
-    # dp[i] = min cost to serve villages 0..i with a tower at i,
-    # where every village 0..i is served by some chosen tower at index <= i.
-    # Initial: tower at i is the only tower so far -> all of 0..i-1 reach to it.
-    dp = [c[i] + i * p[i] - P[i] for i in range(n)]
+    dp = [cost[i] + i * pos[i] - pos_prefix[i] for i in range(n)]
 
-    # Transition: previous tower at j < i, in-between villages split by midpoint.
-    # For fixed j, the split index k* (largest k with 2*p_k <= p_j + p_i) is
-    # non-decreasing in i, so we sweep with a two-pointer.
-    for j in range(n - 1):
-        pj = p[j]
-        dpj = dp[j]
-        Pj1 = P[j + 1]
-        cj_dp = dpj  # local
-        k_ptr = j
-        for i in range(j + 1, n):
-            pi = p[i]
-            threshold = pj + pi
-            kp = k_ptr
-            while kp + 1 < i and p[kp + 1] * 2 <= threshold:
-                kp += 1
-            k_ptr = kp
-            sum1 = (P[kp + 1] - Pj1) - pj * (kp - j)
-            sum2 = pi * (i - 1 - kp) - (P[i] - P[kp + 1])
-            cand = cj_dp + c[i] + sum1 + sum2
-            if cand < dp[i]:
-                dp[i] = cand
+    for left_tower in range(n - 1):
+        pos_left = pos[left_tower]
+        dp_left = dp[left_tower]
+        split = left_tower
+        left_group_cost = 0
+        right_group_pos_sum = 0
+        right_group_count = 0
 
-    # Final: tower at i is the rightmost; villages i+1..n-1 served by it.
-    Pn = P[n]
-    ans = min(dp[i] + (Pn - P[i + 1]) - p[i] * (n - 1 - i) for i in range(n))
-    print(ans)
+        for right_tower in range(left_tower + 1, n):
+            pos_right = pos[right_tower]
+            midpoint_thr = pos_left + pos_right
+            while split + 1 < right_tower and (pos[split + 1] << 1) <= midpoint_thr:
+                split += 1
+                pos_split = pos[split]
+                left_group_cost += pos_split - pos_left
+                right_group_count -= 1
+                right_group_pos_sum -= pos_split
+
+            right_group_cost = pos_right * right_group_count - right_group_pos_sum
+            candidate = dp_left + cost[right_tower] + left_group_cost + right_group_cost
+
+            if candidate < dp[right_tower]:
+                dp[right_tower] = candidate
+
+            right_group_count += 1
+            right_group_pos_sum += pos_right
+
+    best = 1 << 62
+
+    for i in range(n):
+        tail = (pos_total - pos_prefix[i + 1]) - pos[i] * (n - 1 - i)
+        total = dp[i] + tail
+
+        if total < best:
+            best = total
+    print(best)
 
 
 if __name__ == "__main__":
