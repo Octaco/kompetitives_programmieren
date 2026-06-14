@@ -1,4 +1,5 @@
 import argparse
+from datetime import date, timedelta
 from pathlib import Path
 
 
@@ -92,7 +93,7 @@ def estimate_grade(percent: float) -> float | None:
     )
 
     raw_grade = 4.0 - progress * 3.0
-    return min(VALID_GRADES, key=lambda g: abs(g - raw_grade))
+    return min(g for g in VALID_GRADES if g >= raw_grade)
 
 
 def print_grade(label: str, percent: float) -> None:
@@ -124,8 +125,20 @@ def query(file_path: Path) -> None:
     print(f"File: {file_path}")
     print()
 
-    print(f"Points so far: {total_got:g} / {total_possible_so_far:g}")
-    print(f"Current effort: {current_effort_percent:.2f}% of available points")
+    col_w = max(len(str(w)) for w, _, _ in weeks)
+    col_g = max(len(f"{g:g}") for _, g, _ in weeks)
+    col_t = max(len(f"{t:g}") for _, _, t in weeks)
+    col_w, col_g, col_t = max(col_w, 4), max(col_g, 3), max(col_t, 5)
+    sep = f"{'─' * (col_w + 1)}┼{'─' * (col_g + 2)}┼{'─' * (col_t + 2)}┼{'─' * 7}"
+    print(f"{'Week':>{col_w}} │ {'Got':>{col_g}} │ {'Total':>{col_t}} │    %")
+    print(sep)
+    for w, g, t in weeks:
+        pct = percentage(g, t)
+        print(f"{w:{col_w}g} │ {g:{col_g}g} │ {t:{col_t}g} │ {pct:5.1f}%")
+    print(sep)
+    print(
+        f"{'Sum':>{col_w}} │ {total_got:{col_g}g} │ {total_possible_so_far:{col_t}g} │ {current_effort_percent:5.1f}%"
+    )
     print()
 
     print(f"Current course progress: {total_got:g} / {TOTAL_COURSE_POINTS}")
@@ -136,6 +149,32 @@ def query(file_path: Path) -> None:
     print(f"Projected final points: {projected_points:.1f} / {TOTAL_COURSE_POINTS}")
     print(f"Projected final percentage: {projected_course_percent:.2f}%")
     print_grade("Grade if you continue with current effort", projected_course_percent)
+
+    non_first = [(w, g, t) for w, g, t in weeks if w != 1]
+    if len(non_first) >= 2:
+        mean_total = sum(t for _, _, t in non_first) / len(non_first)
+        mean_earned = sum(g for _, g, _ in non_first) / len(non_first)
+        estimated_total_weeks = round(TOTAL_COURSE_POINTS / mean_total)
+        remaining = estimated_total_weeks - len(weeks)
+        end_date = date.today() + timedelta(weeks=remaining)
+
+        print()
+        print(f"Estimated course length: ~{estimated_total_weeks} weeks")
+        print(
+            f"Weeks remaining: ~{remaining}  (est. end: {end_date.strftime('%Y-%m-%d')})"
+        )
+
+        if remaining > 0:
+            print()
+            print("Grade if you skip future weeks (0 pts for skipped weeks):")
+            for skip in range(1, 4):
+                if skip >= remaining:
+                    break
+                pts = total_got + (remaining - skip) * mean_earned
+                pct = percentage(pts, TOTAL_COURSE_POINTS)
+                grade = estimate_grade(pct)
+                grade_str = f"{grade:.1f}" if grade is not None else "failed"
+                print(f"  Skip {skip}: {pts:.1f} pts  ({pct:.1f}%)  ->  {grade_str}")
 
 
 def main() -> None:
