@@ -8,6 +8,9 @@ TOTAL_COURSE_POINTS = 300
 MIN_PERCENT_FOR_PASS = 33
 MAX_PERCENT_FOR_BEST = 66
 
+MIN_HISTORY_FOR_SANITY_CHECK = 5
+SANITY_TOLERANCE = 2.0
+
 
 def read_weeks(file_path: Path) -> list[tuple[int, float, float]]:
     if not file_path.exists():
@@ -28,15 +31,48 @@ def read_weeks(file_path: Path) -> list[tuple[int, float, float]]:
     return weeks
 
 
+def sanity_issues(
+    history: list[tuple[int, float, float]], got: float, total: float
+) -> str | None:
+    mean_got = sum(g for _, g, _ in history) / len(history)
+    mean_total = sum(t for _, _, t in history) / len(history)
+
+    issues = []
+    if mean_total > 0 and not (
+        mean_total / SANITY_TOLERANCE <= total <= mean_total * SANITY_TOLERANCE
+    ):
+        issues.append(f"total {total:g} is far from mean {mean_total:.1f}")
+    if mean_got > 0 and not (
+        mean_got / SANITY_TOLERANCE <= got <= mean_got * SANITY_TOLERANCE
+    ):
+        issues.append(f"got {got:g} is far from mean {mean_got:.1f}")
+
+    return "; ".join(issues) if issues else None
+
+
 def add_week(
     file_path: Path, week: int | None, got: float, total: float
 ) -> tuple[int, bool]:
+    if got > total:
+        print(f"Error: got ({got:g}) must be <= total ({total:g}).")
+        return week if week is not None else 0, False
+
     weeks = read_weeks(file_path)
 
     if week is None:
         week = max((w for w, _, _ in weeks), default=0) + 1
 
     existing_index = next((i for i, (w, _, _) in enumerate(weeks) if w == week), None)
+
+    history = [entry for i, entry in enumerate(weeks) if i != existing_index]
+    if len(history) >= MIN_HISTORY_FOR_SANITY_CHECK:
+        issues = sanity_issues(history, got, total)
+        if issues:
+            answer = (
+                input(f"Unusual entry: {issues}. Continue? [y/N]: ").strip().lower()
+            )
+            if answer not in ("y", "yes"):
+                return week, False
 
     if existing_index is not None:
         old_got, old_total = weeks[existing_index][1], weeks[existing_index][2]
@@ -96,6 +132,25 @@ def estimate_grade(percent: float) -> float | None:
     return min(g for g in VALID_GRADES if g >= raw_grade)
 
 
+def points_for_grade(grade: float) -> float:
+    """Minimum total points needed to reach this grade."""
+    if grade >= 4.0:
+        threshold_pct = MIN_PERCENT_FOR_PASS
+    elif grade <= 1.0:
+        threshold_pct = MAX_PERCENT_FOR_BEST
+    else:
+        progress = (4.0 - grade) / 3.0
+        threshold_pct = MIN_PERCENT_FOR_PASS + progress * (
+            MAX_PERCENT_FOR_BEST - MIN_PERCENT_FOR_PASS
+        )
+    return TOTAL_COURSE_POINTS * threshold_pct / 100
+
+
+def bar(percent: float, width: int = 10) -> str:
+    filled = int(round(max(0.0, min(100.0, percent)) / 100 * width))
+    return "█" * filled + "·" * (width - filled)
+
+
 def print_grade(label: str, percent: float) -> None:
     grade = estimate_grade(percent)
 
@@ -129,15 +184,23 @@ def query(file_path: Path) -> None:
     col_g = max(len(f"{g:g}") for _, g, _ in weeks)
     col_t = max(len(f"{t:g}") for _, _, t in weeks)
     col_w, col_g, col_t = max(col_w, 4), max(col_g, 3), max(col_t, 5)
-    sep = f"{'─' * (col_w + 1)}┼{'─' * (col_g + 2)}┼{'─' * (col_t + 2)}┼{'─' * 7}"
-    print(f"{'Week':>{col_w}} │ {'Got':>{col_g}} │ {'Total':>{col_t}} │    %")
+    bar_w = 10
+    sep = (
+        f"{'─' * (col_w + 1)}┼{'─' * (col_g + 2)}┼{'─' * (col_t + 2)}┼{'─' * 8}"
+        f"┼{'─' * (bar_w + 1)}"
+    )
+    print(
+        f"{'Week':>{col_w}} │ {'Got':>{col_g}} │ {'Total':>{col_t}} │ {'%':>6} │ {'Chart':<{bar_w}}"
+    )
     print(sep)
     for w, g, t in weeks:
         pct = percentage(g, t)
-        print(f"{w:{col_w}g} │ {g:{col_g}g} │ {t:{col_t}g} │ {pct:5.1f}%")
+        print(
+            f"{w:{col_w}g} │ {g:{col_g}g} │ {t:{col_t}g} │ {pct:5.1f}% │ {bar(pct, bar_w)}"
+        )
     print(sep)
     print(
-        f"{'Sum':>{col_w}} │ {total_got:{col_g}g} │ {total_possible_so_far:{col_t}g} │ {current_effort_percent:5.1f}%"
+        f"{'Sum':>{col_w}} │ {total_got:{col_g}g} │ {total_possible_so_far:{col_t}g} │ {current_effort_percent:5.1f}% │ {bar(current_effort_percent, bar_w)}"
     )
     print()
 
@@ -149,6 +212,20 @@ def query(file_path: Path) -> None:
     print(f"Projected final points: {projected_points:.1f} / {TOTAL_COURSE_POINTS}")
     print(f"Projected final percentage: {projected_course_percent:.2f}%")
     print_grade("Grade if you continue with current effort", projected_course_percent)
+
+    current_grade = estimate_grade(current_course_percent)
+    better_tiers = [
+        g for g in VALID_GRADES if current_grade is None or g < current_grade
+    ]
+    if better_tiers:
+        print()
+        print("Points needed to lock in the next grade tiers:")
+        for g in sorted(better_tiers, reverse=True):
+            threshold = points_for_grade(g)
+            needed = threshold - total_got
+            if needed <= 0:
+                continue
+            print(f"  Grade {g:.1f}: +{needed:.1f} pts (total ≥ {threshold:.1f})")
 
     non_first = [(w, g, t) for w, g, t in weeks if w != 1]
     if len(non_first) >= 2:
@@ -175,6 +252,33 @@ def query(file_path: Path) -> None:
                 grade = estimate_grade(pct)
                 grade_str = f"{grade:.1f}" if grade is not None else "failed"
                 print(f"  Skip {skip}: {pts:.1f} pts  ({pct:.1f}%)  ->  {grade_str}")
+
+        if remaining > 1:
+            print()
+            print("Grade if you skip 1 future week and ace the rest (100%):")
+            pts = total_got + (remaining - 1) * mean_total
+            pct = percentage(pts, TOTAL_COURSE_POINTS)
+            grade = estimate_grade(pct)
+            grade_str = f"{grade:.1f}" if grade is not None else "failed"
+            print(f"  {pts:.1f} pts  ({pct:.1f}%)  ->  {grade_str}")
+
+        if remaining > 0:
+            needed_for_best = points_for_grade(1.0) - total_got
+            print()
+            if needed_for_best <= 0:
+                print("1.0 already locked in.")
+            else:
+                per_week = needed_for_best / remaining
+                pct_of_week = percentage(per_week, mean_total)
+                print(
+                    f"To still reach 1.0: need {needed_for_best:.1f} pts across "
+                    f"{remaining} remaining weeks"
+                )
+                feasibility = " (not achievable at this rate)" if per_week > mean_total else ""
+                print(
+                    f"  → {per_week:.1f} pts/week  "
+                    f"({pct_of_week:.1f}% of avg week){feasibility}"
+                )
 
 
 def main() -> None:
